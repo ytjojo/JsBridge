@@ -1,25 +1,31 @@
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 apply plugin: 'kotlin-kapt'
-apply plugin: 'kotlin-android-extensions'
-
 
 kapt {
     arguments {
         arg("AROUTER_MODULE_NAME", project.getName())
     }
+    javacOptions {
+        option('-target', '17')
+        option('-source', '17')
+    }
 }
 
 android {
+    namespace 'com.ytjojo.jsbridge.library'
     compileSdkVersion andConf.compileSdkVersion
     buildToolsVersion andConf.buildToolsVersion
+
+    buildFeatures {
+        buildConfig true
+    }
 
     defaultConfig {
         minSdkVersion andConf.minSdkVersion
         targetSdkVersion andConf.targetSdkVersion
         versionCode 1
         versionName "1.0"
-        javaCompileOptions { annotationProcessorOptions { includeCompileClasspath = true } }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles 'consumer-rules.pro'
         vectorDrawables.useSupportLibrary = true
@@ -36,12 +42,12 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = "1.8"
+        jvmTarget = "17"
     }
 
     lintOptions {
@@ -59,10 +65,10 @@ android {
 dependencies {
 
     api fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
-    testImplementation "junit:junit:${dependVersion.junitVersion}"
-    androidTestImplementation "androidx.test.ext:junit:${dependVersion.testExtJunitVersion}"
-    androidTestImplementation "androidx.test.espresso:espresso-core:${dependVersion.espressoVersion}"
-    implementation "androidx.core:core-ktx:${dependVersion.ktxVersion}"
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:${dependVersion.kotlinVersion}"
-    implementation "androidx.appcompat:appcompat:${dependVersion.androidxVersion}"
+    testImplementation deps.junit
+    androidTestImplementation deps.extJunit
+    androidTestImplementation deps.espresso
+    implementation deps.corektx
+    implementation deps.kotlinStd
+    implementation deps.appcompat
 }

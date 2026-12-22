@@ -173,9 +173,6 @@ object BridgeCore {
         settings.setBuiltInZoomControls(false)
         // 禁用文字缩放
         settings.setTextZoom(100)
-        // app cache
-        settings.setAppCacheEnabled(true)
-        settings.setAppCachePath(context.getCacheDir().getAbsolutePath() + "/webviewCache")
         // 允许WebView使用File协议
         settings.setAllowFileAccess(true)
         // 当webview调用requestFocus时为webview设置节点

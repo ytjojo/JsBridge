@@ -152,20 +152,6 @@ open class BridgeWebChromeClient(val bridgeWebView: BridgeWebView) : WebChromeCl
         }
     }
 
-    override fun onReachedMaxAppCacheSize(
-        requiredStorage: Long,
-        quota: Long,
-        quotaUpdater: QuotaUpdater
-    ) {
-        if (webChromeClient != null) {
-            webChromeClient!!.onReachedMaxAppCacheSize(
-                requiredStorage,
-                quota,
-                quotaUpdater
-            )
-        }
-    }
-
     override fun onGeolocationPermissionsShowPrompt(
         origin: String,
         callback: GeolocationPermissions.Callback
