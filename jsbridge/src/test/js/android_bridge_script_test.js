@@ -137,6 +137,15 @@ test('callHandler supports data omission with a callback', () => {
     harness.window.WebViewJavascriptBridge.callHandler('work', () => {});
 
     assert.ok(harness.sent[0].message.callbackId);
+    assert.equal('data' in harness.sent[0].message, false);
+});
+
+test('callHandler preserves explicit null data', () => {
+    const harness = createHarness();
+
+    harness.window.WebViewJavascriptBridge.callHandler('work', null, () => {});
+
+    assert.equal('data' in harness.sent[0].message, true);
     assert.equal(harness.sent[0].message.data, null);
 });
 
@@ -301,6 +310,21 @@ test('Native error is delivered as the second callback argument', () => {
     }));
 
     assert.equal(error.handlerName, 'work');
+});
+
+test('one-way Native call passes an undefined response callback', () => {
+    const harness = createHarness();
+    let callbackType = 'not-called';
+    harness.window.WebViewJavascriptBridge.registerHandler('notice', (data, respond) => {
+        callbackType = typeof respond;
+    });
+
+    harness.window.WebViewJavascriptBridge._dispatchMessage(JSON.stringify({
+        handlerName: 'notice',
+        data: 'payload'
+    }));
+
+    assert.equal(callbackType, 'undefined');
 });
 
 test('handler response is exactly once', () => {

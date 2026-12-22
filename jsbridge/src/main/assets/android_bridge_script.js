@@ -96,10 +96,7 @@
     function callHandler(handlerName, data, responseCallback) {
         if (arguments.length === 2 && typeof data === "function") {
             responseCallback = data;
-            data = null;
-        }
-        if (typeof data === "undefined") {
-            data = null;
+            data = undefined;
         }
         if (!handlerName || typeof handlerName !== "string") {
             var invalidNameError = createError(
@@ -217,7 +214,7 @@
         }
 
         try {
-            handler(message.data, responseCallback);
+            handler(message.data, callbackResponseId ? responseCallback : undefined);
         } catch (exception) {
             logError(handlerName, "HANDLER_EXCEPTION", exception);
             responseCallback(null, createError("HANDLER_EXCEPTION", handlerName, String(exception)));
