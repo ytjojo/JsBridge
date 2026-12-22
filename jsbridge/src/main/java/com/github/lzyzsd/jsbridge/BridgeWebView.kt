@@ -28,6 +28,13 @@ open class BridgeWebView : WebView, IWebViewInterface {
 
     private val mOnScrollChangedListeners = ArrayList<OnScrollChangedListener>()
 
+    private var bridgeOriginFilterEnabled = false
+
+    private val allowedBridgeOrigins = HashSet<String>().apply {
+        add(DEFAULT_ASSET_URL_PREFIX)
+        add(DEFAULT_RES_URL_PREFIX)
+    }
+
     var mOnShowFileChooserListener: OnShowFileChooserListener? = null
 
     val bridgeInjector by lazy {
@@ -63,7 +70,6 @@ open class BridgeWebView : WebView, IWebViewInterface {
         BridgeCore.isDebugByApplicationInfo = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         clearCache(true)
         settings.useWideViewPort = true
-        //		webView.getSettings().setLoadWithOverviewMode(true);
         settings.cacheMode = WebSettings.LOAD_NO_CACHE
         settings.javaScriptEnabled = true
         //        mContent.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
@@ -122,18 +128,84 @@ open class BridgeWebView : WebView, IWebViewInterface {
         messageDispatcher.unregisterHandler(handlerName)
     }
 
+    fun setDefaultHandler(handler: BridgeHandler) {
+        messageDispatcher.updateDefaultHandler(handler)
+    }
+
+    fun setAllowedBridgeOrigins(origins: Set<String>) {
+        BridgeCore.runOnUiThread {
+            bridgeOriginFilterEnabled = true
+            allowedBridgeOrigins.clear()
+            origins.forEach { origin ->
+                normalizeBridgeOrigin(origin)?.let { allowedBridgeOrigins.add(it) }
+            }
+        }
+    }
+
+    fun addAllowedBridgeOrigin(origin: String) {
+        BridgeCore.runOnUiThread {
+            bridgeOriginFilterEnabled = true
+            normalizeBridgeOrigin(origin)?.let { allowedBridgeOrigins.add(it) }
+        }
+    }
+
+    internal fun isBridgeOriginAllowed(url: String?): Boolean {
+        if (!bridgeOriginFilterEnabled) {
+            return true
+        }
+        if (url.isNullOrEmpty()) {
+            return false
+        }
+        if (allowedBridgeOrigins.any { it.startsWith("file:///") && isSafeFilePrefixMatch(url, it) }) {
+            return true
+        }
+        val origin = normalizeBridgeOrigin(url) ?: return false
+        return allowedBridgeOrigins.contains(origin)
+    }
+
+    private fun isSafeFilePrefixMatch(url: String, prefix: String): Boolean {
+        if (!url.startsWith(prefix)) {
+            return false
+        }
+        val lower = url.lowercase()
+        return !lower.contains("..") && !lower.contains("%2e%2e") && !lower.contains("\\")
+    }
+
+    private fun normalizeBridgeOrigin(url: String): String? {
+        val trimmed = url.trim()
+        if (trimmed.startsWith(DEFAULT_ASSET_URL_PREFIX) || trimmed.startsWith(DEFAULT_RES_URL_PREFIX)) {
+            return if (trimmed == DEFAULT_ASSET_URL_PREFIX || trimmed == DEFAULT_RES_URL_PREFIX) {
+                trimmed
+            } else {
+                null
+            }
+        }
+        val uri = try {
+            Uri.parse(trimmed)
+        } catch (exception: Exception) {
+            return null
+        }
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme != "http" && scheme != "https") {
+            return null
+        }
+        val host = uri.host?.lowercase() ?: return null
+        val port = if (uri.port >= 0) uri.port else if (scheme == "https") 443 else 80
+        return "$scheme://$host:$port"
+    }
+
     override fun onProgressChanged(view: WebView, newProgress: Int) {
         bridgeInjector.onProgressChanged(view, newProgress)
 
     }
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+        messageDispatcher.onPageStarted(url, isBridgeOriginAllowed(url))
         bridgeInjector.onPageStarted(view, url, favicon)
         mOnPageLoadListeners.forEach {
             it.onPageStarted(view, url, favicon)
         }
-        // 阻断网络图片下载
-        view!!.settings.blockNetworkImage = true
+        view?.settings?.blockNetworkImage = true
     }
 
     override fun onPageFinished(view: WebView?, url: String?) {
@@ -142,7 +214,7 @@ open class BridgeWebView : WebView, IWebViewInterface {
         mOnPageLoadListeners.forEach {
             it.onPageFinished(view, url)
         }
-        view!!.settings.blockNetworkImage = false
+        view?.settings?.blockNetworkImage = false
     }
 
     override fun onReceivedTitle(view: WebView, title: String) {
@@ -157,10 +229,14 @@ open class BridgeWebView : WebView, IWebViewInterface {
 
 
     override fun destroy() {
+        bridgeInjector.onDestroy()
         messageDispatcher.onDestory()
+        removeJavascriptInterface("AndroidBridge")
         mOnReceiveTitleListeners.clear()
         mOnPageLoadListeners.clear()
         mFixOnProgressChangedListeners.clear()
+        mOnScrollChangedListeners.clear()
+        mOnShowFileChooserListener = null
         super.destroy()
     }
 
@@ -172,6 +248,9 @@ open class BridgeWebView : WebView, IWebViewInterface {
     }
 
     companion object {
+        private const val DEFAULT_ASSET_URL_PREFIX = "file:///android_asset/"
+        private const val DEFAULT_RES_URL_PREFIX = "file:///android_res/"
+
         fun context2Activity(context: Context?): Activity? {
             var context = context
             while (context != null) {

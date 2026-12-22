@@ -2,21 +2,188 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical" >
+    android:orientation="vertical">
 
-    <!-- button 演示Java调用web -->
-    <Button 
-        android:id="@+id/button"
+    <ScrollView
         android:layout_width="match_parent"
-        android:text="@string/button_name"
-        android:layout_height="48dp"
-        />
-    
-    <!-- webview 演示web调用Java -->
+        android:layout_height="300dp"
+        android:fillViewport="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="6dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Native 控制区（回调无时间限制）"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/originInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="输入 HTTP(S) 测试地址"
+                android:inputType="textUri"
+                android:text="https://example.com" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/callJs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="N→J 对象" />
+
+                    <Button
+                        android:id="@+id/callJsDefault"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="默认消息" />
+
+                    <Button
+                        android:id="@+id/callJsAsync"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="JS 异步" />
+
+                    <Button
+                        android:id="@+id/callJsBackground"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="子线程调用" />
+
+                    <Button
+                        android:id="@+id/callJsNull"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="null" />
+
+                    <Button
+                        android:id="@+id/callJsLarge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="大数据" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/callJsMissing"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="JS 缺失回退" />
+
+                    <Button
+                        android:id="@+id/callJsThrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="JS 异常" />
+
+                    <Button
+                        android:id="@+id/callJsTimeout"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="JS 不回调" />
+
+                    <Button
+                        android:id="@+id/callJsDuplicate"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="重复回调" />
+
+                    <Button
+                        android:id="@+id/callJsConcurrent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="并发 50" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/reloadPage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="刷新页面" />
+
+                    <Button
+                        android:id="@+id/loadSecondPage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="第二页面" />
+
+                    <Button
+                        android:id="@+id/authorizeOrigin"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="授权当前 origin" />
+
+                    <Button
+                        android:id="@+id/loadCurrentOrigin"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="仅加载 URL" />
+
+                    <Button
+                        android:id="@+id/clearRemoteOrigins"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="清除远程授权" />
+
+                    <Button
+                        android:id="@+id/callJsStartupBurst"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="启动队列 105" />
+
+                    <Button
+                        android:id="@+id/clearNativeLog"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="清空日志" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/nativeLog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="72dp"
+                android:padding="4dp"
+                android:textIsSelectable="true"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </ScrollView>
+
     <com.github.lzyzsd.jsbridge.BridgeWebView
         android:id="@+id/webView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" >
-     </com.github.lzyzsd.jsbridge.BridgeWebView>
-
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 </LinearLayout>

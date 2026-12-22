@@ -45,16 +45,13 @@ open class BridgeWebViewClient(val bridgeWebView: BridgeWebView) : WebViewClient
     }
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-        if (webViewClient != null) webViewClient!!.onPageStarted(view, url, favicon)
-
-
         bridgeWebView.onPageStarted(view, url, favicon)
+        if (webViewClient != null) webViewClient!!.onPageStarted(view, url, favicon)
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
-        if (webViewClient != null) webViewClient!!.onPageFinished(view, url)
         bridgeWebView.onPageFinished(view, url)
-
+        if (webViewClient != null) webViewClient!!.onPageFinished(view, url)
     }
 
     override fun onLoadResource(view: WebView, url: String?) {

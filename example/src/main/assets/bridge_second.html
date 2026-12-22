@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JSBridge 第二页面</title>
+    <style>
+        body { margin: 12px; font: 14px/1.5 sans-serif; }
+        button { margin: 4px; padding: 8px 12px; }
+        #bridgeLog { margin-top: 12px; padding: 8px; background: #111; color: #eee; white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+<h2>第二页面：验证页面代次与重新注入</h2>
+<p id="status">等待 Bridge Ready</p>
+<button id="echoButton" disabled>调用 native.echo</button>
+<button onclick="location.reload()">刷新第二页面</button>
+<button onclick="location.href='demo.html'">返回 Demo</button>
+<button onclick="history.back()">history.back()</button>
+<div id="bridgeLog"></div>
+<script>
+    var secondBridge = null;
+
+    function secondLog(message) {
+        var line = document.createElement('div');
+        line.textContent = new Date().toISOString() + ' ' + message;
+        document.getElementById('bridgeLog').appendChild(line);
+    }
+
+    function onSecondBridgeReady(readyBridge) {
+        secondBridge = readyBridge;
+        document.getElementById('status').textContent = '第二页面 Bridge Ready，旧页面响应不应到达这里';
+        document.getElementById('echoButton').disabled = false;
+        secondBridge.init(function(message, responseCallback) {
+            secondLog('第二页面默认 Handler：' + message);
+            responseCallback('第二页面默认响应');
+        });
+        secondBridge.registerHandler("js.echo", function(data, responseCallback) {
+            secondLog('第二页面 js.echo：' + data);
+            responseCallback('第二页面响应：' + data);
+        });
+        secondLog('js.echo 注册完成');
+    }
+
+    if (window.WebViewJavascriptBridge) {
+        onSecondBridgeReady(window.WebViewJavascriptBridge);
+    } else {
+        document.addEventListener('WebViewJavascriptBridgeReady', function() {
+            onSecondBridgeReady(window.WebViewJavascriptBridge);
+        }, false);
+    }
+
+    document.getElementById('echoButton').addEventListener('click', function() {
+        if (!secondBridge) {
+            secondLog('Bridge 尚未 Ready');
+            return;
+        }
+        secondBridge.callHandler('native.echo', '来自第二页面', function(responseData, error) {
+            secondLog(error ? ('错误：' + error.code + ' ' + error.message) : ('成功：' + responseData));
+        });
+    });
+</script>
+</body>
+</html>

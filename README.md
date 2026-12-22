@@ -19,7 +19,18 @@ It provides safe and convenient way to call Java code from js and call js code f
 
 ## Use it in Java
 
-add com.xiaomao.jsbridge.BridgeWebView to your layout, it is inherited from WebView.
+add com.github.lzyzsd.jsbridge.BridgeWebView to your layout, it is inherited from WebView.
+
+Local `file:///android_asset/` and `file:///android_res/` pages can use the bridge by default. HTTP(S) pages keep the legacy allow-all behavior unless origin filtering is explicitly enabled. To restrict bridge access, add each trusted origin before loading the page:
+
+```java
+webView.addAllowedBridgeOrigin("https://example.com");
+webView.loadUrl("https://example.com/page");
+```
+
+Calling `addAllowedBridgeOrigin` or `setAllowedBridgeOrigins` enables origin filtering for `WebView` page loads and blocks bridge injection/dispatch on disallowed origins.
+
+**Known security boundary:** Because `addJavascriptInterface` is exposed to all frames inside a `WebView`, this library does **not** support embedding untrusted cross-origin `<iframe>` elements inside an allowed page. Do not load untrusted third-party iframes on pages that have bridge access enabled.
 
 ### Register a Java handler function so that js can call
 
@@ -115,6 +126,36 @@ for example:
 
 will print 'JS got a message hello' and 'JS responding with' in webview console.
 
+### Handle errors
+
+JavaScript callbacks receive an optional second argument. It contains `code`, `message`, and `handlerName` when a handler is missing or throws an exception. Bridge callbacks have no elapsed-time timeout: they remain pending until a response arrives, the page navigates, the origin is rejected, or the WebView is destroyed.
+
+```javascript
+bridge.callHandler('submitFromWeb', {id: 1}, function(responseData, error) {
+    if (error) {
+        console.error(error.handlerName, error.code, error.message);
+        return;
+    }
+    console.log(responseData);
+});
+```
+
+Native callers can override `onError` to receive the same structured error. Existing implementations that only override `onCallBack` keep the legacy success-channel behavior and do not receive bridge errors as successful callback data.
+
+```java
+webView.callHandler("functionInJs", "data", new OnBridgeCallback() {
+    @Override
+    public void onCallBack(String data) {
+        Log.i(TAG, data);
+    }
+
+    @Override
+    public void onError(BridgeError error) {
+        Log.e(TAG, error.handlerName + ": " + error.code + ": " + error.message);
+    }
+});
+```
+
 ## Notice
 
 This lib will inject a WebViewJavascriptBridge Object to window object.
@@ -136,6 +177,16 @@ If WebViewJavascriptBridge does not exit, you can listen to WebViewJavascriptBri
     }
 
 ```
+
+## Tests
+
+Run all JavaScript contract tests and Android unit tests with:
+
+```bash
+./gradlew :jsbridge:testDebugUnitTest
+```
+
+The JavaScript tests require Node.js 18 or newer. Android unit tests use JUnit4 and Robolectric.
 
 ## License
 

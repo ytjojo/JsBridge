@@ -13,6 +13,12 @@ android {
 
     }
 
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            systemProperty "user.home", new File(rootDir, ".gradle").absolutePath
+        }
+    }
 
 }
 dependencies{
@@ -21,5 +27,18 @@ dependencies{
 
     implementation deps.kotlinStd
     implementation deps.gson
+
+    testImplementation "org.robolectric:robolectric:4.14.1"
+}
+
+tasks.register("testJavaScript", Exec) {
+    workingDir projectDir
+    inputs.file("src/main/assets/android_bridge_script.js")
+    inputs.file("src/test/js/android_bridge_script_test.js")
+    commandLine("node", "--test", "src/test/js/android_bridge_script_test.js")
+}
+
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn("testJavaScript")
 }
 

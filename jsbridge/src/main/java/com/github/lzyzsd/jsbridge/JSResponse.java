@@ -11,4 +11,8 @@ public class JSResponse {
 
     public String responseData;
 
+    public String pageId;
+
+    public BridgeError error;
+
 }

@@ -1,114 +1,417 @@
-<html>
+<!doctype html>
+<html lang="zh-CN">
 <head>
-    <meta content="text/html; charset=utf-8" http-equiv="content-type">
-    <title>
-        js调用java
-    </title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JSBridge 真机回归</title>
+    <style>
+        body { margin: 10px; color: #202124; font: 14px/1.45 sans-serif; }
+        h1 { font-size: 20px; }
+        h2 { margin: 0 0 8px; font-size: 16px; }
+        section { margin: 10px 0; padding: 10px; border: 1px solid #dadce0; border-radius: 8px; }
+        button { margin: 3px; padding: 8px 10px; }
+        #bridgeStatus { color: #b06000; }
+        #bridgeLog { max-height: 260px; overflow: auto; padding: 6px; background: #111; color: #eee; }
+        #bridgeLog div { margin-bottom: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .hint { color: #5f6368; font-size: 12px; }
+    </style>
 </head>
-
 <body>
-<p>
-    <xmp id="show">
-    </xmp>
-</p>
-<p>
-    <xmp id="init">
-    </xmp>
-</p>
-<p>
-    <input type="text" id="text1" value="用户名(username)"/>
-</p>
-<p>
-    <input type="text" id="text2" value="password"/>
-</p>
-<p>
-    <input type="button" id="enter" value="发消息给Native" onclick="testClick();"
-    />
-</p>
-<p>
-    <input type="button" id="enter1" value="调用Native方法" onclick="testClick1();"
-    />
-</p>
-<p>
-    <input type="button" id="enter2" value="显示html" onclick="testDiv();"/>
-</p>
-<p>
-    <input type="file" value="打开文件"/>
-</p>
-</body>
+<h1>JSBridge 真机回归 <span id="bridgeStatus">等待注入</span></h1>
+<p class="hint">双向回调均无时间限制。每项先显示发送值，再显示响应或结构化错误；对象经桥接后通常表现为 JSON 字符串，请注意日志中的类型。不回调场景会持续等待，页面跳转或销毁才会清理。</p>
+
+<section id="basic">
+    <h2>1. 基础双向调用</h2>
+    <button onclick="run('默认 send', testClick)">默认 send</button>
+    <button onclick="run('旧版 submitFromWeb', testClick1)">submitFromWeb</button>
+    <button onclick="run('命名 default', testNamedDefault)">native.default</button>
+    <button onclick="run('Native 同步', testSync)">同步响应</button>
+    <button onclick="run('Native 异步', testAsync)">异步响应</button>
+    <button onclick="run('Native 子线程', testBackground)">子线程响应</button>
+    <button onclick="run('无回调单向消息', testOneWay)">无回调消息</button>
+    <button onclick="run('安全显示 HTML', testDiv)">显示 HTML 文本</button>
+    <p class="hint">Native→JS 使用页面上方 Native 控制区；冷启动两项用于验证 Ready 前请求排队。</p>
+</section>
+
+<section id="data">
+    <h2>2. 数据与协议</h2>
+    <button onclick="run('null', testNull)">null</button>
+    <button onclick="run('字符串', testString)">字符串</button>
+    <button onclick="run('数字', testNumber)">数字</button>
+    <button onclick="run('布尔', testBoolean)">布尔</button>
+    <button onclick="run('数组', testArray)">数组</button>
+    <button onclick="run('对象', testObject)">对象</button>
+    <button onclick="run('Unicode', testUnicode)">中文与 Emoji</button>
+    <button onclick="run('特殊字符', testSpecial)">引号换行 HTML</button>
+    <button onclick="run('大字符串', testLarge)">128K 字符串</button>
+    <button onclick="run('大 JSON', testLargeJson)">大 JSON</button>
+    <p class="hint">为保持旧协议，显式 null 在 Native 回调中表现为字符串 "null"，请注意日志类型。</p>
+</section>
+
+<section id="errors">
+    <h2>3. 异常、长期等待与注册</h2>
+    <button onclick="run('Native Handler 缺失回退', testMissingNative)">缺失回退默认</button>
+    <button onclick="run('Native Handler 异常', testNativeThrow)">Native 异常</button>
+    <button onclick="run('Native 主动错误', testNativeError)">主动 onError</button>
+    <button onclick="run('Native 不回调', testNativeTimeout)">不回调（无超时）</button>
+    <button onclick="run('Native 重复响应', testNativeDuplicate)">重复响应</button>
+    <button onclick="run('非法 Handler 名', testInvalidHandlerName)">空 Handler 名</button>
+    <button onclick="run('JS 回调异常', testThrowingCallback)">回调抛异常</button>
+    <button onclick="run('注销 Native Handler', testUnregister)">注销后调用</button>
+    <button onclick="run('恢复 Native Handler', testRestore)">恢复注册</button>
+    <button onclick="run('读取覆盖前版本', testOverrideBefore)">覆盖前 v1</button>
+    <button onclick="run('覆盖注册并读取', testApplyOverride)">覆盖为 v2</button>
+    <p class="hint">JS Handler 缺失回退、异常、不回调和重复回调由上方 Native 按钮触发。不回调场景不应产生时间超时；回调异常后应继续执行其他用例。</p>
+</section>
+
+<section id="lifecycle">
+    <h2>4. 页面与生命周期</h2>
+    <button onclick="reloadPage()">刷新并重新注入</button>
+    <button onclick="goSecondPage()">打开第二页面</button>
+    <button onclick="run('延迟请求后跳转', startThenNavigate)">请求中跳转</button>
+    <button onclick="history.back()">WebView 后退</button>
+    <p class="hint">Native 异步响应为 1500ms。请求中跳转后不应收到旧页面响应，Native/Logcat 应出现 PAGE_CLOSED。也可先点 Native 的 JS 不回调再旋转或退出 Activity，观察销毁清理且无崩溃。</p>
+</section>
+
+<section id="security">
+    <h2>5. 来源白名单安全</h2>
+    <p class="hint">HTTP(S) 精确匹配：先输入基准 URL 并点“授权当前 origin”，再分别修改 scheme、host 或 port 并点“仅加载 URL”；白名单会保留，近似但未授权来源应 ORIGIN_NOT_ALLOWED，基准来源应放行。“清除远程授权”可重置用例。已知边界：不支持受信任页面内嵌不可信跨域 iframe。</p>
+</section>
+
+<section id="stress">
+    <h2>6. 并发与压力</h2>
+    <button onclick="run('并发 50', function() { startConcurrent(50); })">JS→Native 并发 50</button>
+    <button onclick="run('并发 100', function() { startConcurrent(100); })">JS→Native 并发 100</button>
+    <p class="hint">每个请求带独立 ID 和 0～900ms 的反向延迟，应乱序返回且 ID 一一对应。Native→JS 并发 50 由上方 Native 控制区触发；“启动队列 105”会在刷新后排队 105 条请求，预期全部保留并执行。</p>
+</section>
+
+<section>
+    <h2>7. 文件选择</h2>
+    <input id="fileInput" type="file" multiple>
+    <p class="hint">分别测试选择文件和取消；取消后可再次打开。Native 日志应显示返回数量或取消状态。</p>
+</section>
+
+<section>
+    <h2>实时 H5 日志 <button onclick="clearLog()">清空</button></h2>
+    <div id="bridgeLog" aria-live="polite"></div>
+</section>
+
 <script>
-        function testDiv() {
-            document.getElementById("show").innerHTML = document.getElementsByTagName("html")[0].innerHTML;
+    var bridge = null;
+    var concurrentRound = 0;
+
+    function log(name, value) {
+        var logElement = document.getElementById("bridgeLog");
+        var line = document.createElement("div");
+        line.textContent = new Date().toISOString() + " " + name + " | " + value;
+        logElement.appendChild(line);
+        while (logElement.childNodes.length > 250) {
+            logElement.removeChild(logElement.firstChild);
         }
+        logElement.scrollTop = logElement.scrollHeight;
+        console.log(line.textContent);
+    }
 
-        function testClick() {
-            var str1 = document.getElementById("text1").value;
-            var str2 = document.getElementById("text2").value;
+    function clearLog() {
+        document.getElementById("bridgeLog").textContent = "";
+    }
 
-            //send message to native
-            var data = {id: 1, content: "这是一个图片 <img src=\"a.png\"/> test\r\nhahaha"};
-            window.WebViewJavascriptBridge.send(
-                data
-                , function(responseData) {
-                    var showData = responseData
-                    if(responseData &&responseData.constructor == Object){
-                       showData = JSON.stringify(responseData);
-                    }
-                    document.getElementById("show").innerHTML = "repsonseData from java, data = " + showData
-                }
-            );
-
+    function formatError(error) {
+        if (!error) {
+            return "null";
         }
+        return "code=" + error.code + " handler=" + error.handlerName + " message=" + error.message;
+    }
 
-        function testClick1() {
-            var str1 = document.getElementById("text1").value;
-            var str2 = document.getElementById("text2").value;
-
-            //call native method
-            window.WebViewJavascriptBridge.callHandler(
-                'submitFromWeb'
-                , {'param': '中文测试'}
-                , function(responseData) {
-                    document.getElementById("show").innerHTML = "send get responseData from java, data = " + responseData
-                }
-            );
+    function checksum(value) {
+        var hash = 0;
+        for (var i = 0; i < value.length; i++) {
+            hash = (hash * 31 + value.charCodeAt(i)) | 0;
         }
+        return hash;
+    }
 
-        function bridgeLog(logContent) {
-            document.getElementById("show").innerHTML = logContent;
+    function describeValue(value) {
+        var type = value === null ? "null" : Object.prototype.toString.call(value);
+        var text;
+        try {
+            text = typeof value === "string" ? value : JSON.stringify(value);
+        } catch (error) {
+            text = String(value);
         }
+        if (typeof text === "undefined") {
+            text = String(value);
+        }
+        if (text.length > 500) {
+            return type + " length=" + text.length + " checksum=" + checksum(text)
+                + " prefix=" + text.substring(0, 80);
+        }
+        return type + " " + text;
+    }
 
-        function connectWebViewJavascriptBridge(callback) {
-            if (window.WebViewJavascriptBridge) {
-                callback(WebViewJavascriptBridge)
+    function run(name, action) {
+        log(name, "开始");
+        try {
+            action();
+        } catch (error) {
+            log(name + " 同步异常", String(error));
+        }
+    }
+
+    function callNative(name, data, scenario) {
+        var label = scenario || name;
+        if (!bridge) {
+            log(label + " 错误", "Bridge 尚未 Ready");
+            return;
+        }
+        log(label + " 发送", describeValue(data));
+        bridge.callHandler(name, data, function(responseData, error) {
+            if (error) {
+                log(label + " 错误", formatError(error));
             } else {
-                document.addEventListener(
-                    'WebViewJavascriptBridgeReady'
-                    , function() {
-                        callback(WebViewJavascriptBridge)
-                    },
-                    false
-                );
+                log(label + " 成功", describeValue(responseData));
             }
+        });
+    }
+
+    function testClick() {
+        if (!bridge) {
+            throw new Error("Bridge 尚未 Ready");
         }
+        var data = {id: 1, content: "默认 send：中文😀 <img src=\"a.png\">"};
+        log("默认 send 发送", describeValue(data));
+        bridge.send(data, function(responseData, error) {
+            log("默认 send 响应", error ? formatError(error) : describeValue(responseData));
+        });
+    }
 
-        connectWebViewJavascriptBridge(function(bridge) {
-            bridge.init(function(message, responseCallback) {
-                console.log('JS got a message', message);
-                var data = {
-                    'Javascript Responds': '测试中文!'
-                };
-                console.log('JS responding with', data);
-                responseCallback(data);
-            });
+    function testClick1() {
+        callNative('submitFromWeb', {param: '中文测试'}, 'submitFromWeb');
+    }
 
-            bridge.registerHandler("functionInJs", function(data, responseCallback) {
-                document.getElementById("show").innerHTML = ("data from Java: = " + data);
-                var responseData = "Javascript Says Right back aka!";
-                responseCallback(responseData);
-            });
-        })
+    function testNamedDefault() {
+        callNative('native.default', {source: 'named-default'}, 'native.default');
+    }
 
+    function testSync() {
+        callNative('native.sync', {time: Date.now()});
+    }
+
+    function testAsync() {
+        callNative('native.async', {delayMs: 1500, source: 'single-async'});
+    }
+
+    function testBackground() {
+        callNative('native.background', {source: 'background'});
+    }
+
+    function testOneWay() {
+        bridge.callHandler('native.noCallback', {source: 'one-way'});
+        log('无回调单向消息', '已发送；Native 日志应收到且本项不应出现回调');
+    }
+
+    function testDiv() {
+        log('安全显示 HTML', document.getElementById('basic').textContent);
+    }
+
+    function testNull() { callNative('native.echo', null, 'echo null'); }
+    function testString() { callNative('native.echo', 'plain string', 'echo 字符串'); }
+    function testNumber() { callNative('native.echo', 42.5, 'echo 数字'); }
+    function testBoolean() { callNative('native.echo', true, 'echo 布尔'); }
+    function testArray() { callNative('native.echo', [1, '二', false, null], 'echo 数组'); }
+    function testObject() { callNative('native.echo', {id: 7, nested: {name: '对象'}}, 'echo 对象'); }
+    function testUnicode() { callNative('native.echo', '中文、العربية、हिन्दी、😀🚀', 'echo Unicode'); }
+    function testSpecial() { callNative('native.echo', '引号"\' 换行\nHTML <b>文本</b> & \"', 'echo 特殊字符'); }
+
+    function largeText(size) {
+        var block = '0123456789abcdefghijklmnopqrstuvwxyz中文😀';
+        var result = '';
+        while (result.length < size) {
+            result += block;
+        }
+        return result.substring(0, size);
+    }
+
+    function testLarge() {
+        callNative('native.large', {request: '128K'}, 'Native 大字符串');
+    }
+
+    function testLargeJson() {
+        callNative('native.echo', {id: 'large-json', payload: largeText(64 * 1024)}, '大 JSON');
+    }
+
+    function testMissingNative() { callNative('native.missing', {id: 1}); }
+    function testNativeThrow() { callNative('native.throw', {id: 1}); }
+    function testNativeError() { callNative('native.error', {id: 1}); }
+    function testNativeTimeout() { callNative('native.timeout', {id: 1}); }
+    function testNativeDuplicate() { callNative('native.duplicate', {id: 1}); }
+
+    function testInvalidHandlerName() {
+        bridge.callHandler('', {id: 1}, function(responseData, error) {
+            log('非法 Handler 名', formatError(error));
+        });
+    }
+
+    function testThrowingCallback() {
+        bridge.callHandler('native.sync', 'callback-throws', function() {
+            log('JS 回调异常', '回调即将主动抛异常');
+            throw new Error('Demo JS response callback exception');
+        });
+        setTimeout(function() {
+            callNative('native.sync', 'after-callback-throws', '回调异常后的后续调用');
+        }, 200);
+    }
+
+    function testUnregister() {
+        callNative('native.unregisterProbe', null, '注销 Probe');
+        setTimeout(function() {
+            callNative('native.registerProbe', 'after-unregister', '注销后的 Probe（预期默认回退）');
+        }, 200);
+    }
+
+    function testRestore() {
+        callNative('native.restoreProbe', null, '恢复 Probe');
+        setTimeout(function() {
+            callNative('native.registerProbe', 'after-restore', '恢复后的 Probe');
+        }, 200);
+    }
+
+    function testOverrideBefore() {
+        callNative('native.overrideProbe', null, '覆盖前版本');
+    }
+
+    function testApplyOverride() {
+        callNative('native.applyOverride', null, '应用覆盖注册');
+        setTimeout(function() {
+            callNative('native.overrideProbe', null, '覆盖后版本');
+        }, 200);
+    }
+
+    function reloadPage() {
+        location.reload();
+    }
+
+    function goSecondPage() {
+        location.href = 'bridge_second.html';
+    }
+
+    function startThenNavigate() {
+        callNative('native.async', {delayMs: 1500, source: 'navigate-away'}, '跳转前请求');
+        setTimeout(goSecondPage, 100);
+    }
+
+    function startConcurrent(count) {
+        var round = ++concurrentRound;
+        var seen = {};
+        var duplicates = {};
+        var mismatched = {};
+        var failed = 0;
+        for (var i = 0; i < count; i++) {
+            (function(id) {
+                var delayMs = (count - id) % 10 * 100;
+                bridge.callHandler('native.async', {id: id, delayMs: delayMs}, function(responseData, error) {
+                    var label = '并发#' + round + '[' + id + '] delay=' + delayMs;
+                    if (seen[id]) {
+                        duplicates[id] = true;
+                        log(label, '检测到重复回调');
+                        return;
+                    }
+                    seen[id] = true;
+                    if (error) {
+                        failed++;
+                    } else {
+                        try {
+                            var separator = responseData.indexOf('：');
+                            var payload = JSON.parse(responseData.substring(separator + 1));
+                            if (payload.id !== id) {
+                                throw new Error('expected id=' + id + ' actual=' + payload.id);
+                            }
+                        } catch (identityError) {
+                            mismatched[id] = true;
+                            log(label + ' 响应 ID 不匹配', String(identityError));
+                        }
+                    }
+                    log(label, error ? formatError(error) : describeValue(responseData));
+                });
+            })(i);
+        }
+        setTimeout(function() {
+            var missing = [];
+            for (var id = 0; id < count; id++) {
+                if (!seen[id]) {
+                    missing.push(id);
+                }
+            }
+            log('并发#' + round + ' 汇总', 'count=' + count
+                + ' unique=' + Object.keys(seen).length + ' failed=' + failed
+                + ' duplicates=' + Object.keys(duplicates).join(',')
+                + ' mismatched=' + Object.keys(mismatched).join(',')
+                + ' missing=' + missing.join(','));
+        }, 4000);
+        log('并发#' + round + ' 发送完成', 'count=' + count);
+    }
+
+    function connectWebViewJavascriptBridge(callback) {
+        if (window.WebViewJavascriptBridge) {
+            callback(WebViewJavascriptBridge);
+        } else {
+            document.addEventListener('WebViewJavascriptBridgeReady', function() {
+                callback(WebViewJavascriptBridge);
+            }, false);
+        }
+    }
+
+    connectWebViewJavascriptBridge(function(readyBridge) {
+        bridge = readyBridge;
+        document.getElementById('bridgeStatus').textContent = 'Bridge Ready';
+        document.getElementById('bridgeStatus').style.color = '#188038';
+        log('Bridge Ready', 'Bridge 注入完成，开始注册 JS Handler');
+
+        bridge.init(function(message, responseCallback) {
+            log('JS 默认 Handler 收到', describeValue(message));
+            responseCallback({source: 'JS default', response: '测试中文!', received: message});
+        });
+
+        bridge.registerHandler("js.echo", function(data, responseCallback) {
+            log('js.echo 收到', describeValue(data));
+            responseCallback(data);
+        });
+        bridge.registerHandler("functionInJs", function(data, responseCallback) {
+            log('functionInJs 收到', describeValue(data));
+            responseCallback('Javascript Says Right back aka! ' + data);
+        });
+        bridge.registerHandler("js.async", function(data, responseCallback) {
+            var value = parseInt(data, 10);
+            var delay = isNaN(value) || value === 500 ? 500 : ((49 - value) % 10 + 10) % 10 * 60;
+            log('js.async 收到', 'id=' + data + ' delay=' + delay);
+            setTimeout(function() {
+                responseCallback('js.async id=' + data + ' delay=' + delay);
+            }, delay);
+        });
+        bridge.registerHandler("js.throw", function() {
+            throw new Error('Demo JavaScript handler exception');
+        });
+        bridge.registerHandler("js.timeout", function(data) {
+            log('js.timeout 收到', describeValue(data) + '；故意不回调');
+        });
+        bridge.registerHandler("js.duplicate", function(data, responseCallback) {
+            responseCallback('JS 第一次响应');
+            responseCallback('JS 第二次响应，应被拒绝');
+        });
+        bridge.registerHandler("js.large", function(data, responseCallback) {
+            log('js.large 收到', describeValue(data));
+            responseCallback(data);
+        });
+    });
+
+    document.getElementById('fileInput').addEventListener('change', function(event) {
+        var files = event.target.files;
+        var names = [];
+        for (var i = 0; i < files.length; i++) {
+            names.push(files[i].name + '(' + files[i].size + ')');
+        }
+        log('文件选择 change', names.length ? names.join(', ') : '文件列表为空；取消通常不会触发 change，请看 Native 日志');
+    });
 </script>
-
+</body>
 </html>

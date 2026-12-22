@@ -12,4 +12,6 @@ public class JSRequest {
     public String data;
 
     public String handlerName;
+
+    public String pageId;
 }

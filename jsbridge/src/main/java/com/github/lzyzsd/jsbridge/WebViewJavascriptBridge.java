@@ -17,10 +17,13 @@ public interface WebViewJavascriptBridge {
 
 	boolean isDestory();
 
+	default boolean isBridgeAllowed() {
+		return !isDestory();
+	}
+
 
 	void onWebViewJavascriptBridgeReady();
 
 
 
 }
-

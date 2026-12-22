@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">JsBridge</string>
+    <string name="app_name">JsBridge 真机回归</string>
     <string name="button_name">Java调用Web</string>
 </resources>

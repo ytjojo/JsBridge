@@ -35,9 +35,8 @@ object BridgeCore {
 
 
     fun getBridgeJavascript(context: Context): String {
-
-        if (assetScript.isNullOrEmpty()) {
-            assetScript = BridgeUtil.assetFile2Str(context, JAVA_SCRIPT)
+        if (assetScript.isEmpty()) {
+            assetScript = BridgeUtil.assetFile2Str(context, JAVA_SCRIPT) ?: ""
         }
         return assetScript
     }
@@ -61,6 +60,7 @@ object BridgeCore {
         webView.onPause()
     }
 
+    @JvmStatic
     fun onDestroy(webView: WebView) {
         val parent = webView.parent
         if (parent is ViewGroup) {
