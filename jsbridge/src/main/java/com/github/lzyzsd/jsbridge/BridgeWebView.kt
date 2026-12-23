@@ -85,9 +85,7 @@ open class BridgeWebView : WebView, IWebViewInterface {
     private fun init() {
         val applicationInfo: ApplicationInfo = context.getApplicationInfo()
         BridgeCore.isDebugByApplicationInfo = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        clearCache(true)
         settings.useWideViewPort = true
-        settings.cacheMode = WebSettings.LOAD_NO_CACHE
         settings.javaScriptEnabled = true
         //        mContent.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         settings.javaScriptCanOpenWindowsAutomatically = true

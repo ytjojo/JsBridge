@@ -91,7 +91,15 @@ class BridgeWebViewTest {
     }
 
     @Test
-    fun cacheMatchesLegacyNoCacheBehavior() {
-        assertEquals(WebSettings.LOAD_NO_CACHE, webView.settings.cacheMode)
+    fun cacheUsesDefaultModeWithoutClearingGlobalCache() {
+        var clearCacheCalled = false
+        val trackedWebView = object : BridgeWebView(RuntimeEnvironment.getApplication()) {
+            override fun clearCache(includeDiskFiles: Boolean) {
+                clearCacheCalled = true
+                super.clearCache(includeDiskFiles)
+            }
+        }
+        assertEquals(WebSettings.LOAD_DEFAULT, trackedWebView.settings.cacheMode)
+        assertFalse(clearCacheCalled)
     }
 }
