@@ -1,10 +1,23 @@
+/**
+ * JsBridge H5 侧运行时脚本（由 BridgeInjector 通过 evaluateJavascript 注入）。
+ *
+ * 核心职责：
+ * 1. 在 window 上挂载 WebViewJavascriptBridge（支持 init / send / registerHandler / removeHandler / callHandler）；
+ * 2. 维护 nativeCallJsHandlers（JS 处理器注册表）与 nativeReturnJsHandlers（一次性出站回调表）；
+ * 3. 通过 window.AndroidBridge 单参数通道（callFromWeb / onResponseFromWeb）与 Native 交互；
+ * 4. 隔离业务处理器和回调中的异常，将其转为结构化 error 对象（{code, message, handlerName}）透传；
+ * 5. 执行预注册的 window.WVJBCallbacks 队列并派发 WebViewJavascriptBridgeReady DOM 事件。
+ */
 (function() {
+    // 幂等保护：避免重复注入覆盖已注册的 handlers 或丢失正在等待响应的 callbacks
     if (window.WebViewJavascriptBridge &&
         (window.WebViewJavascriptBridge._scriptLoaded || window.WebViewJavascriptBridge.inited)) {
         return true;
     }
 
+    /** Native→JS 具名处理器表（handlerName -> fn(data, responseCallback)）。 */
     var nativeCallJsHandlers = {};
+    /** JS→Native 出站回调表（callbackId -> {callback, handlerName}），触发后立即删除。 */
     var nativeReturnJsHandlers = {};
     var uniqueId = 1;
 
@@ -26,6 +39,7 @@
         }
     }
 
+    /** 统一调用原生 @JavascriptInterface 单参数方法，缺失时抛出异常交由上层收敛。 */
     function callNative(method, payload) {
         var nativeBridge = window.AndroidBridge;
         if (!nativeBridge || typeof nativeBridge[method] !== "function") {
@@ -34,6 +48,7 @@
         nativeBridge[method](payload);
     }
 
+    /** 从出站回调表中取出并移除条目，确保回调最多执行一次。 */
     function removeResponseCallback(callbackId) {
         var entry = nativeReturnJsHandlers[callbackId];
         if (!entry) {
@@ -70,6 +85,7 @@
         return callbackId;
     }
 
+    /** 初始化默认处理器（幂等，重复调用返回 false）。 */
     function init(defaultHandler) {
         if (WebViewJavascriptBridge.inited) {
             console.log("WebViewJavascriptBridge.init called twice");
@@ -93,6 +109,10 @@
         delete nativeCallJsHandlers[handlerName];
     }
 
+    /**
+     * JS 调用 Native 具名处理器。
+     * 支持省略 data 的两参数重载：callHandler(handlerName, responseCallback)。
+     */
     function callHandler(handlerName, data, responseCallback) {
         if (arguments.length === 2 && typeof data === "function") {
             responseCallback = data;
@@ -134,6 +154,10 @@
         return callHandler("send", data, responseCallback);
     }
 
+    /**
+     * 将 JS 处理器的响应或错误回传给 Native。
+     * 若 responseData 序列化失败（例如循环引用），会自动降级发送 RESPONSE_SERIALIZATION_FAILED 错误。
+     */
     function sendNativeResponse(callbackId, responseData, error, handlerName) {
         if (!callbackId) {
             return;
@@ -162,6 +186,12 @@
         }
     }
 
+    /**
+     * 处理来自 Native 的消息（分为两类）：
+     * - 含 responseId：匹配并一次性触发 JS 侧出站回调；
+     * - 否则为 Native→JS 请求：查找具名处理器（未命中时回退 defaultHandler），
+     *   缺失时回传 HANDLER_NOT_FOUND，同步异常时回传 HANDLER_EXCEPTION，并拦截重复响应。
+     */
     function dispatchMessage(messageJSON) {
         var message;
         try {
@@ -221,6 +251,7 @@
         }
     }
 
+    // 通过 setTimeout 异步派发，避免 evaluateJavascript 调用栈内同步重入引发阻塞
     function _dispatchMessage(messageJSON) {
         setTimeout(function() {
             dispatchMessage(messageJSON);
@@ -240,6 +271,7 @@
         _handleMessageFromNative: _dispatchMessage
     };
 
+    // 依次执行页面预注册的 WVJBCallbacks（单条异常隔离），再广播 Ready 事件
     var readyEvent = document.createEvent("Events");
     var jobs = Array.isArray(window.WVJBCallbacks) ? window.WVJBCallbacks : [];
     readyEvent.initEvent("WebViewJavascriptBridgeReady");
@@ -253,5 +285,6 @@
         }
     });
     document.dispatchEvent(readyEvent);
+    // 返回 true 供 Native 侧 BridgeInjector 确认注入成功
     return true;
 })();
